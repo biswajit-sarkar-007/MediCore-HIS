@@ -1,0 +1,413 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  ADMIN
+  DOCTOR
+  RECEPTIONIST
+  LAB_TECH
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  UNKNOWN
+}
+
+enum BloodGroup {
+  A_POS
+  A_NEG
+  B_POS
+  B_NEG
+  AB_POS
+  AB_NEG
+  O_POS
+  O_NEG
+  UNKNOWN
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  CHECKED_IN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum RecordStatus {
+  DRAFT
+  SIGNED
+}
+
+enum LabOrderStatus {
+  REQUESTED
+  SAMPLE_COLLECTED
+  PROCESSING
+  COMPLETED
+  VERIFIED
+  CANCELLED
+}
+
+enum LabPriority {
+  ROUTINE
+  URGENT
+  STAT
+}
+
+enum DayOfWeek {
+  MON
+  TUE
+  WED
+  THU
+  FRI
+  SAT
+  SUN
+}
+
+model Role {
+  id    Int      @id @default(autoincrement())
+  name  RoleName @unique
+  users User[]
+
+  @@map("roles")
+}
+
+model User {
+  id                  Int       @id @default(autoincrement())
+  email               String    @unique
+  passwordHash        String
+  fullName            String
+  roleId              Int
+  role                Role      @relation(fields: [roleId], references: [id])
+  isActive            Boolean   @default(true)
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+  lastLoginAt         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  doctor      Doctor?
+  auditLogs   AuditLog[]
+  resetTokens PasswordResetToken[]
+
+  @@index([roleId])
+  @@map("users")
+}
+
+model PasswordResetToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id])
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model Department {
+  id      Int      @id @default(autoincrement())
+  name    String   @unique
+  doctors Doctor[]
+
+  @@map("departments")
+}
+
+model Doctor {
+  id             Int        @id @default(autoincrement())
+  userId         Int        @unique
+  user           User       @relation(fields: [userId], references: [id])
+  departmentId   Int
+  department     Department @relation(fields: [departmentId], references: [id])
+  specialization String
+  licenseNumber  String     @unique
+  phone          String?
+  slotMinutes    Int        @default(15)
+  createdAt      DateTime   @default(now())
+
+  schedules      DoctorSchedule[]
+  appointments   Appointment[]
+  medicalRecords MedicalRecord[]
+  labOrders      LabOrder[]
+
+  @@index([departmentId])
+  @@map("doctors")
+}
+
+model DoctorSchedule {
+  id        Int       @id @default(autoincrement())
+  doctorId  Int
+  doctor    Doctor    @relation(fields: [doctorId], references: [id])
+  dayOfWeek DayOfWeek
+  startTime String
+  endTime   String
+  isActive  Boolean   @default(true)
+
+  @@unique([doctorId, dayOfWeek, startTime])
+  @@map("doctor_schedules")
+}
+
+model Counter {
+  name  String @id
+  value Int
+
+  @@map("counters")
+}
+
+model Patient {
+  id                    Int        @id @default(autoincrement())
+  patientCode           String     @unique
+  fullName              String
+  dateOfBirth           DateTime   @db.Date
+  gender                Gender
+  phone                 String
+  email                 String?
+  address               String?
+  bloodGroup            BloodGroup @default(UNKNOWN)
+  emergencyContact      String?
+  isArchived            Boolean    @default(false)
+  possibleDuplicateOfId Int?
+  registeredAt          DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+
+  appointments     Appointment[]
+  medicalRecords   MedicalRecord[]
+  allergies        Allergy[]
+  labOrders        LabOrder[]
+  radiologyStudies RadiologyStudy[]
+
+  @@index([fullName])
+  @@index([phone])
+  @@map("patients")
+}
+
+model Appointment {
+  id           Int               @id @default(autoincrement())
+  patientId    Int
+  patient      Patient           @relation(fields: [patientId], references: [id])
+  doctorId     Int
+  doctor       Doctor            @relation(fields: [doctorId], references: [id])
+  startsAt     DateTime
+  endsAt       DateTime
+  status       AppointmentStatus @default(SCHEDULED)
+  reason       String?
+  cancelReason String?
+  createdById  Int
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  medicalRecords MedicalRecord[]
+
+  @@index([doctorId, startsAt, endsAt])
+  @@index([patientId, startsAt])
+  @@index([status, startsAt])
+  @@map("appointments")
+}
+
+model MedicalRecord {
+  id            Int          @id @default(autoincrement())
+  recordCode    String       @unique
+  patientId     Int
+  patient       Patient      @relation(fields: [patientId], references: [id])
+  doctorId      Int
+  doctor        Doctor       @relation(fields: [doctorId], references: [id])
+  appointmentId Int?
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id])
+  symptoms      String?      @db.Text
+  clinicalNotes String?      @db.Text
+  treatmentPlan String?      @db.Text
+  status        RecordStatus @default(DRAFT)
+  signedAt      DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  diagnoses     Diagnosis[]
+  prescriptions Prescription[]
+  vitals        VitalSign[]
+  amendments    MedicalRecordAmendment[]
+
+  @@index([patientId, createdAt])
+  @@index([doctorId])
+  @@map("medical_records")
+}
+
+model MedicalRecordAmendment {
+  id          Int           @id @default(autoincrement())
+  recordId    Int
+  record      MedicalRecord @relation(fields: [recordId], references: [id])
+  amendedById Int
+  reason      String
+  amendment   String        @db.Text
+  createdAt   DateTime      @default(now())
+
+  @@index([recordId])
+  @@map("medical_record_amendments")
+}
+
+model Icd10Code {
+  code        String      @id
+  description String
+  version     String
+  diagnoses   Diagnosis[]
+
+  @@index([description])
+  @@map("icd10_codes")
+}
+
+model Diagnosis {
+  id          Int           @id @default(autoincrement())
+  recordId    Int
+  record      MedicalRecord @relation(fields: [recordId], references: [id])
+  description String
+  icd10Code   String?
+  icd10       Icd10Code?    @relation(fields: [icd10Code], references: [code])
+  isPrimary   Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+
+  @@index([recordId])
+  @@map("diagnoses")
+}
+
+model Prescription {
+  id           Int           @id @default(autoincrement())
+  recordId     Int
+  record       MedicalRecord @relation(fields: [recordId], references: [id])
+  medication   String
+  dosage       String
+  frequency    String
+  durationDays Int
+  instructions String?
+  createdAt    DateTime      @default(now())
+
+  @@index([recordId])
+  @@map("prescriptions")
+}
+
+model VitalSign {
+  id           Int           @id @default(autoincrement())
+  recordId     Int
+  record       MedicalRecord @relation(fields: [recordId], references: [id])
+  temperatureC Decimal?      @db.Decimal(4, 1)
+  pulseBpm     Int?
+  systolicBp   Int?
+  diastolicBp  Int?
+  spo2Percent  Int?
+  weightKg     Decimal?      @db.Decimal(5, 1)
+  heightCm     Decimal?      @db.Decimal(5, 1)
+  recordedAt   DateTime      @default(now())
+
+  @@index([recordId])
+  @@map("vital_signs")
+}
+
+model Allergy {
+  id        Int      @id @default(autoincrement())
+  patientId Int
+  patient   Patient  @relation(fields: [patientId], references: [id])
+  substance String
+  reaction  String?
+  severity  String?
+  createdAt DateTime @default(now())
+
+  @@index([patientId])
+  @@map("allergies")
+}
+
+model LabTest {
+  id             Int        @id @default(autoincrement())
+  code           String     @unique
+  name           String
+  unit           String?
+  referenceRange String?
+  orders         LabOrder[]
+
+  @@map("lab_tests")
+}
+
+model LabOrder {
+  id                Int            @id @default(autoincrement())
+  orderCode         String         @unique
+  patientId         Int
+  patient           Patient        @relation(fields: [patientId], references: [id])
+  doctorId          Int
+  doctor            Doctor         @relation(fields: [doctorId], references: [id])
+  labTestId         Int
+  labTest           LabTest        @relation(fields: [labTestId], references: [id])
+  appointmentId     Int?
+  priority          LabPriority    @default(ROUTINE)
+  status            LabOrderStatus @default(REQUESTED)
+  clinicalInfo      String?
+  sampleCollectedAt DateTime?
+  verifiedById      Int?
+  verifiedAt        DateTime?
+  cancelReason      String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  results LabResult[]
+
+  @@index([patientId])
+  @@index([status, createdAt])
+  @@map("lab_orders")
+}
+
+model LabResult {
+  id             Int      @id @default(autoincrement())
+  labOrderId     Int
+  labOrder       LabOrder @relation(fields: [labOrderId], references: [id])
+  revision       Int      @default(1)
+  value          String
+  unit           String?
+  referenceRange String?
+  flag           String?
+  remarks        String?
+  attachmentPath String?
+  enteredById    Int
+  createdAt      DateTime @default(now())
+
+  @@unique([labOrderId, revision])
+  @@map("lab_results")
+}
+
+model RadiologyStudy {
+  id            Int      @id @default(autoincrement())
+  patientId     Int
+  patient       Patient  @relation(fields: [patientId], references: [id])
+  studyUid      String   @unique
+  modality      String
+  description   String?
+  studyDate     DateTime
+  pacsReference String?
+  createdAt     DateTime @default(now())
+
+  @@index([patientId])
+  @@map("radiology_studies")
+}
+
+model AuditLog {
+  id        BigInt   @id @default(autoincrement())
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

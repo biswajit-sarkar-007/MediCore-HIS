@@ -1,0 +1,162 @@
+openapi: 3.0.3
+info:
+  title: MediCore HIS API
+  version: 1.0.0
+  description: Hospital Information Management System REST API (+ FHIR R4-style read-only mapping & HL7 v2 mock integration)
+servers:
+  - url: http://localhost:5000/api
+    description: Local development server
+paths:
+  /health:
+    get:
+      summary: System and database health check
+      responses:
+        '200':
+          description: Healthy
+  /auth/login:
+    post:
+      summary: Authenticate staff user and set httpOnly JWT cookie
+      responses:
+        '200': { description: Login successful }
+        '401': { description: Invalid credentials }
+        '423': { description: Account locked }
+  /auth/logout:
+    post:
+      summary: Clear authentication cookie
+      responses:
+        '200': { description: Logged out }
+  /users/me:
+    get:
+      summary: Get current authenticated user profile
+      responses:
+        '200': { description: User profile }
+  /users:
+    get:
+      summary: List staff users (ADMIN)
+      responses:
+        '200': { description: Paginated users }
+    post:
+      summary: Create staff user (ADMIN)
+      responses:
+        '201': { description: User created }
+  /patients:
+    get:
+      summary: Search and list patients
+      responses:
+        '200': { description: Paginated patients }
+    post:
+      summary: Register a new patient (ADMIN, RECEPTIONIST)
+      responses:
+        '201': { description: Patient registered }
+        '409': { description: Possible duplicate detected }
+  /patients/{id}:
+    get:
+      summary: Get patient profile (role-scoped)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Patient profile }
+    put:
+      summary: Update patient demographics (ADMIN, RECEPTIONIST)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Patient updated }
+  /doctors:
+    get:
+      summary: List doctors directory
+      responses:
+        '200': { description: Paginated doctors }
+  /doctors/{id}/availability:
+    get:
+      summary: Get free appointment slots for a doctor on a date
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+        - in: query
+          name: date
+          required: true
+          schema: { type: string, example: "2026-12-15" }
+      responses:
+        '200': { description: Available slots }
+  /appointments:
+    get:
+      summary: List appointments
+      responses:
+        '200': { description: Paginated appointments }
+    post:
+      summary: Book appointment with transaction row lock
+      responses:
+        '201': { description: Appointment booked }
+        '409': { description: Appointment conflict }
+        '422': { description: Outside doctor schedule }
+  /medical-records:
+    post:
+      summary: Create DRAFT medical record (DOCTOR)
+      responses:
+        '201': { description: Record created }
+  /medical-records/{id}/sign:
+    post:
+      summary: Sign and lock medical record (DOCTOR author)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Record signed }
+  /lab/orders:
+    get:
+      summary: List lab orders
+      responses:
+        '200': { description: Paginated lab orders }
+    post:
+      summary: Create lab order (DOCTOR)
+      responses:
+        '201': { description: Lab order created }
+  /lab/results:
+    post:
+      summary: Submit lab result revision (LAB_TECH)
+      responses:
+        '201': { description: Result submitted }
+  /reports/dashboard:
+    get:
+      summary: Admin dashboard SQL aggregations
+      responses:
+        '200': { description: Dashboard metrics }
+  /reports/{type}:
+    get:
+      summary: Generate operational report (json, csv, pdf)
+      parameters:
+        - in: path
+          name: type
+          required: true
+          schema: { type: string, enum: [patients, appointments, doctor-activity, laboratory, patient-visits] }
+        - in: query
+          name: format
+          schema: { type: string, enum: [json, csv, pdf] }
+      responses:
+        '200': { description: Report data or file download }
+  /audit-logs:
+    get:
+      summary: Query append-only audit logs (ADMIN)
+      responses:
+        '200': { description: Paginated audit logs }
+  /fhir/metadata:
+    get:
+      summary: FHIR R4 CapabilityStatement (read-only mapping demo)
+      responses:
+        '200': { description: CapabilityStatement }
+  /integrations/hl7/lab:
+    post:
+      summary: Mock HL7 v2 ORM^O01 / ORU^R01 ingestion
+      responses:
+        '200': { description: HL7 ACK }

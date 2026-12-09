@@ -1,0 +1,13 @@
+node_modules/
+.env
+server/.env
+client/.env
+server/uploads/*
+!server/uploads/.gitkeep
+client/dist/
+coverage/
+*.log
+.DS_Store
+
+Explain.md
+MediCore-HIS-PRD.md 
