@@ -19,9 +19,9 @@ export async function listPatients(query, user) {
 
   if (query.q) {
     where.OR = [
-      { fullName: { contains: query.q } },
-      { patientCode: { contains: query.q } },
-      { phone: { contains: query.q } },
+      { fullName: { contains: query.q, mode: 'insensitive' } },
+      { patientCode: { contains: query.q, mode: 'insensitive' } },
+      { phone: { contains: query.q, mode: 'insensitive' } },
     ];
   }
   if (query.gender) where.gender = query.gender;
@@ -47,9 +47,9 @@ export async function listPatients(query, user) {
       where.AND = [
         {
           OR: [
-            { fullName: { contains: query.q } },
-            { patientCode: { contains: query.q } },
-            { phone: { contains: query.q } },
+            { fullName: { contains: query.q, mode: 'insensitive' } },
+            { patientCode: { contains: query.q, mode: 'insensitive' } },
+            { phone: { contains: query.q, mode: 'insensitive' } },
           ],
         },
       ];

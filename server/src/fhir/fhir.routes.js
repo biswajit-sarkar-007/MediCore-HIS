@@ -34,7 +34,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const count = Math.min(50, Number(req.query._count) || 20);
     const where = { isArchived: false };
-    if (req.query.name) where.fullName = { contains: String(req.query.name) };
+    if (req.query.name) where.fullName = { contains: String(req.query.name), mode: 'insensitive' };
     if (req.query.identifier) where.patientCode = String(req.query.identifier);
 
     const patients = await prisma.patient.findMany({ where, take: count, orderBy: { id: 'asc' } });

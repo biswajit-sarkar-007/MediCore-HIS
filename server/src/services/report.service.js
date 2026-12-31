@@ -59,10 +59,10 @@ export async function getDashboardMetrics() {
     prisma.appointment.groupBy({ by: ['status'], _count: { id: true } }),
     prisma.labOrder.groupBy({ by: ['status'], _count: { id: true } }),
     prisma.$queryRaw`
-      SELECT DATE(startsAt) as day, COUNT(*) as count
+      SELECT DATE("startsAt") as day, COUNT(*) as count
       FROM appointments
-      WHERE startsAt >= ${fourteenDaysAgo}
-      GROUP BY DATE(startsAt)
+      WHERE "startsAt" >= ${fourteenDaysAgo}
+      GROUP BY DATE("startsAt")
       ORDER BY day ASC
     `,
     prisma.appointment.findMany({

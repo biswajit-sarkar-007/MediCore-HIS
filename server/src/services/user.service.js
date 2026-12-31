@@ -15,8 +15,8 @@ export async function listUsers(query) {
   const where = {};
   if (query.q) {
     where.OR = [
-      { fullName: { contains: query.q } },
-      { email: { contains: query.q } },
+      { fullName: { contains: query.q, mode: 'insensitive' } },
+      { email: { contains: query.q, mode: 'insensitive' } },
     ];
   }
   if (query.role) {

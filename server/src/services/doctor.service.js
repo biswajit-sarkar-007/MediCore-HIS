@@ -49,12 +49,12 @@ export async function listDoctors(query) {
   };
 
   if (query.departmentId) where.departmentId = query.departmentId;
-  if (query.specialization) where.specialization = { contains: query.specialization };
+  if (query.specialization) where.specialization = { contains: query.specialization, mode: 'insensitive' };
   if (query.q) {
     where.OR = [
-      { specialization: { contains: query.q } },
-      { licenseNumber: { contains: query.q } },
-      { user: { fullName: { contains: query.q } } },
+      { specialization: { contains: query.q, mode: 'insensitive' } },
+      { licenseNumber: { contains: query.q, mode: 'insensitive' } },
+      { user: { fullName: { contains: query.q, mode: 'insensitive' } } },
     ];
   }
 

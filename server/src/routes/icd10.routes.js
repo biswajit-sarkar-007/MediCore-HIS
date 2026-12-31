@@ -18,7 +18,7 @@ router.get(
     const codes = await prisma.icd10Code.findMany({
       where: q
         ? {
-            OR: [{ code: { startsWith: q.toUpperCase() } }, { description: { contains: q } }],
+            OR: [{ code: { startsWith: q.toUpperCase() } }, { description: { contains: q, mode: 'insensitive' } }],
           }
         : undefined,
       take: 20,
